@@ -1,0 +1,40 @@
+{
+  "expo": {
+    "name": "Tumble Dry Ops",
+    "slug": "tumble-dry-ops",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "automatic",
+    "platforms": ["ios", "android"],
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.tumbledry.ops",
+      "infoPlist": {
+        "NSCameraUsageDescription": "Scan garment and order QR codes and capture proof-of-delivery or damage photos.",
+        "NSLocationWhenInUseUsageDescription": "Share live pickup and delivery tracking coordinates for route execution."
+      }
+    },
+    "android": {
+      "package": "com.tumbledry.ops",
+      "permissions": [
+        "CAMERA",
+        "ACCESS_FINE_LOCATION",
+        "POST_NOTIFICATIONS"
+      ]
+    },
+    "plugins": [
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Allow Tumble Dry Ops to scan order QR tags and capture garment condition photos."
+        }
+      ],
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Allow Tumble Dry Ops to track pickup and delivery routes."
+        }
+      ]
+    ]
+  }
+}

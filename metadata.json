@@ -1,0 +1,6 @@
+{
+  "name": "Tumble Dry Enterprise",
+  "description": "Enterprise laundry and dry-cleaning operations platform for multi-branch order lifecycle tracking, production, logistics, billing, and customer app synchronization.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
