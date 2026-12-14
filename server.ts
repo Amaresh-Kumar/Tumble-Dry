@@ -18,6 +18,7 @@ import {
 } from './server/db.ts';
 import {
   authenticateUser,
+  bootstrapDefaultUsers,
   createStaffAccount,
   findUserById,
   getAuthStatus,
@@ -177,6 +178,27 @@ function canMutateCollection(role: UserRole, collection: string): boolean {
 }
 
 async function createServer() {
+  const bootstrapped = bootstrapDefaultUsers();
+  if (bootstrapped) {
+    upsertRecord('customers', bootstrapped.customer.uid, {
+      name: bootstrapped.customer.displayName,
+      phone: bootstrapped.customer.phone || '+91 98450 11223',
+      email: bootstrapped.customer.email,
+      primaryAddress: 'Doddathoguru, Bengaluru 560100',
+      secondaryAddress: '',
+      segment: 'New',
+      membershipPlan: 'None',
+      loyaltyPoints: 50,
+      lifetimeValue: 0,
+      totalOrders: 0,
+      preferences: '',
+      complaintsCount: 0,
+      rating: 5,
+      branchId: 'branch_ddg_01',
+    });
+    seedEnterpriseDatabase(bootstrapped.superAdmin);
+  }
+
   const app = express();
   app.set('trust proxy', 1);
 
@@ -337,17 +359,13 @@ async function createServer() {
 
   app.post('/api/staff', rateLimit(30, 60_000), requireAuth, (req: AuthRequest, res) => {
     const actor = req.user!;
-    if (actor.role !== 'Super Admin' && actor.role !== 'Admin') {
-      res.status(403).json({ error: 'Forbidden: Admin access required.' });
+    if (actor.role !== 'Super Admin') {
+      res.status(403).json({ error: 'Forbidden: Super Admin access required to manage employees.' });
       return;
     }
     const parsed = createStaffSchema.safeParse(req.body);
     if (!parsed.success) {
       res.status(400).json({ error: 'Invalid account payload', issues: parsed.error.issues });
-      return;
-    }
-    if (parsed.data.role === 'Super Admin' && actor.role !== 'Super Admin') {
-      res.status(403).json({ error: 'Forbidden: Only Super Admin can create a Super Admin account.' });
       return;
     }
     try {
@@ -387,6 +405,10 @@ async function createServer() {
 
   app.patch('/api/staff/:id', rateLimit(60, 60_000), requireAuth, (req: AuthRequest, res) => {
     const actor = req.user!;
+    if (actor.role !== 'Super Admin') {
+      res.status(403).json({ error: 'Forbidden: Super Admin access required to manage employees.' });
+      return;
+    }
     const parsed = updateStaffSchema.safeParse(req.body);
     if (!parsed.success) {
       res.status(400).json({ error: 'Invalid account update payload' });
@@ -398,24 +420,6 @@ async function createServer() {
       res.status(404).json({ error: 'User not found' });
       return;
     }
-    const isAttendanceOnly =
-      parsed.data.role === undefined &&
-      parsed.data.active === undefined &&
-      parsed.data.attendanceStatus !== undefined &&
-      targetId === actor.id;
-
-    if (!isAttendanceOnly && actor.role !== 'Super Admin' && actor.role !== 'Admin') {
-      res.status(403).json({ error: 'Forbidden: Admin access required.' });
-      return;
-    }
-    if (
-      !isAttendanceOnly &&
-      actor.role !== 'Super Admin' &&
-      (parsed.data.role === 'Super Admin' || targetUser.role === 'Super Admin')
-    ) {
-      res.status(403).json({ error: 'Forbidden: Only Super Admin can manage Super Admin accounts.' });
-      return;
-    }
     const updated = updateStaffAccount(targetId, parsed.data);
     if (!updated) {
       res.status(404).json({ error: 'User not found' });
@@ -423,6 +427,8 @@ async function createServer() {
     }
     if (parsed.data.role) {
       writeAudit(actor, 'USER_ROLE_UPDATED', 'users', updated.id, `Updated ${updated.email} role to ${updated.role}`);
+    } else if (parsed.data.active !== undefined) {
+      writeAudit(actor, 'USER_STATUS_UPDATED', 'users', updated.id, `${parsed.data.active ? 'Activated' : 'Disabled'} ${updated.email}`);
     }
     res.json({ user: updated });
   });
@@ -461,7 +467,7 @@ async function createServer() {
         notifications: listRecords('notifications'),
         notificationTemplates: listRecords('notificationTemplates'),
         integrationEvents: listRecords('integrationEvents'),
-        users: listStaffUsers(),
+        users: roleForScope === 'Super Admin' ? listStaffUsers() : [],
         auditLogs: roleForScope === 'Super Admin' ? listRecords('auditLogs') : [],
         businessSettings,
         isSeeded: Boolean(seedSentinel),

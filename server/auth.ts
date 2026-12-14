@@ -141,6 +141,83 @@ export function createStaffAccount(params: {
   return created;
 }
 
+const DEFAULT_BOOTSTRAP_HASHES = {
+  superadmin: '53f6d9607d38af6e4a47772b9aee2fbc:249acaf740b93afdae912a32ddd5c34f99bc424446de0b46aca3a092bdd90ab59b799acfad3ef21e37fbd69ee9e8a0731e4be33821a2585d4b3985f5a003ba9a',
+  admin: '26c2d24b3612873048c18378f40027c3:c59da26f4567c55869c160d2b229789ccf90a46b379c61ad2d9778d134b73ce8da149025daa514fb03cf0d9b44724be9051b02753db8b8eb217e16f07f8f6aae',
+  customer: '2d966331fdcf9a920448970b211761f8:6cb3dcddcbb9e255d182e8b6ec9cd321cb7142ec4ddc203a86d4a3ede345f11f485c78849fa4db7bce3aaedb768d3914d5c1a32bf1cfe85946847125200f8848',
+};
+
+export function bootstrapDefaultUsers(): { superAdmin: StaffUser; customer: StaffUser } | null {
+  if (process.env.TUMBLEDRY_SKIP_DEFAULT_USERS === 'true') {
+    return null;
+  }
+  const existing = db.prepare('SELECT COUNT(*) as cnt FROM users').get() as { cnt: number };
+  if (existing.cnt > 0) {
+    return null;
+  }
+
+  const now = new Date().toISOString();
+  const insert = db.prepare(`
+    INSERT INTO users (id, uid, email, displayName, role, branchId, phone, shift, attendanceStatus, active, passwordHash, createdAt, updatedAt)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+  `);
+
+  const superId = 'usr_superadmin_01';
+  const adminId = 'usr_admin_01';
+  const customerId = 'usr_customer_01';
+
+  insert.run(
+    superId,
+    superId,
+    'superadmin',
+    'Tumble Dry Super Admin',
+    'Super Admin',
+    'branch_ddg_01',
+    '080 4804 8147',
+    'Day Shift (10:00 - 20:00)',
+    'Clocked In',
+    1,
+    DEFAULT_BOOTSTRAP_HASHES.superadmin,
+    now,
+    now
+  );
+  insert.run(
+    adminId,
+    adminId,
+    'admin',
+    'Store Admin',
+    'Admin',
+    'branch_ddg_01',
+    '080 4804 8147',
+    'Day Shift (10:00 - 20:00)',
+    'Clocked In',
+    1,
+    DEFAULT_BOOTSTRAP_HASHES.admin,
+    now,
+    now
+  );
+  insert.run(
+    customerId,
+    customerId,
+    'customer',
+    'Valued Customer',
+    'Customer',
+    'branch_ddg_01',
+    '+91 98450 11223',
+    'Customer Portal',
+    'Clocked In',
+    1,
+    DEFAULT_BOOTSTRAP_HASHES.customer,
+    now,
+    now
+  );
+
+  const superAdmin = findUserById(superId);
+  const customer = findUserById(customerId);
+  if (!superAdmin || !customer) return null;
+  return { superAdmin, customer };
+}
+
 export function updateStaffAccount(
   id: string,
   updates: Partial<{

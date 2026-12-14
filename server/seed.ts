@@ -18,7 +18,7 @@ export function seedEnterpriseDatabase(actor: StaffUser): boolean {
     });
     upsertRecord('settings', 'seed_v1', { seeded: true });
 
-    // Branches (Flagship Doddathoguru store details)
+    // Branch (Flagship Doddathoguru / Electronic City Phase 1 store details)
     upsertRecord('branches', 'branch_ddg_01', {
       code: 'BLR-DDG-01',
       name: 'Tumble Dry Doddathoguru (Flagship)',
@@ -29,18 +29,6 @@ export function seedEnterpriseDatabase(actor: StaffUser): boolean {
       capacityKgPerDay: 650,
       lat: 12.8489,
       lng: 77.6584,
-      active: true,
-    });
-    upsertRecord('branches', 'branch_ec2_02', {
-      code: 'BLR-EC2-02',
-      name: 'Tumble Dry Electronic City Phase 2',
-      address: 'Plot 14, Hosur Rd, Konappana Agrahara, Electronic City Phase 2, Bengaluru, 560100',
-      phone: '080 4804 8199',
-      hours: 'Mon–Sun: 9:30 AM – 8:30 PM',
-      managerName: 'Priya Nair',
-      capacityKgPerDay: 520,
-      lat: 12.8421,
-      lng: 77.6775,
       active: true,
     });
 
@@ -67,7 +55,7 @@ export function seedEnterpriseDatabase(actor: StaffUser): boolean {
       { id: 'cust_ananya', name: 'Ananya Rao', phone: '+91 98450 22190', email: 'ananya.rao@example.in', primaryAddress: 'Prestige Sunrise Park, Neotown Rd, Electronic City, 560100', secondaryAddress: 'Tower B-404, Bettadasanapura, 560100', segment: 'VIP', membershipPlan: 'Gold Press', loyaltyPoints: 1420, lifetimeValue: 28450, totalOrders: 34, preferences: 'Low-scent hypoallergenic softener; fold shirts without starch', complaintsCount: 0, rating: 4.9, branchId: 'branch_ddg_01' },
       { id: 'cust_karthik', name: 'Karthik Subramanian', phone: '+91 99001 44512', email: 'karthik.s@example.in', primaryAddress: 'Ajmera Infinity, Neeladri Nagar, Doddathoguru, 560100', secondaryAddress: '', segment: 'Corporate', membershipPlan: 'Enterprise Linen', loyaltyPoints: 2150, lifetimeValue: 41200, totalOrders: 48, preferences: 'Medium starch on formals; hanger delivery for blazers', complaintsCount: 1, rating: 4.7, branchId: 'branch_ddg_01' },
       { id: 'cust_meera', name: 'Meera Deshmukh', phone: '+91 97412 88031', email: 'meera.d@example.in', primaryAddress: 'Concorde Silicon Valley, Doddathoguru, 560100', secondaryAddress: '', segment: 'Regular', membershipPlan: 'Silver Care', loyaltyPoints: 640, lifetimeValue: 11800, totalOrders: 15, preferences: 'Cold wash delicates separately', complaintsCount: 0, rating: 4.8, branchId: 'branch_ddg_01' },
-      { id: 'cust_rohan', name: 'Rohan Kulkarni', phone: '+91 98867 31904', email: 'rohan.k@example.in', primaryAddress: 'Smondoville Apartments, Electronic City Ph 2, 560100', secondaryAddress: '', segment: 'At Risk', membershipPlan: 'None', loyaltyPoints: 180, lifetimeValue: 4950, totalOrders: 6, preferences: 'Weekend morning pickup slots only', complaintsCount: 1, rating: 4.1, branchId: 'branch_ec2_02' },
+      { id: 'cust_rohan', name: 'Rohan Kulkarni', phone: '+91 98867 31904', email: 'rohan.k@example.in', primaryAddress: 'Neeladri Rd, Electronic City Phase 1, 560100', secondaryAddress: '', segment: 'At Risk', membershipPlan: 'None', loyaltyPoints: 180, lifetimeValue: 4950, totalOrders: 6, preferences: 'Weekend morning pickup slots only', complaintsCount: 1, rating: 4.1, branchId: 'branch_ddg_01' },
     ];
     for (const c of customersData) {
       upsertRecord('customers', c.id, c);
@@ -165,7 +153,7 @@ export function seedEnterpriseDatabase(actor: StaffUser): boolean {
       {
         id: 'ord_td_1004',
         orderNumber: 'TD-20261213-1004',
-        branchId: 'branch_ec2_02',
+        branchId: 'branch_ddg_01',
         customerId: 'cust_rohan',
         customerName: 'Rohan Kulkarni',
         customerPhone: '+91 98867 31904',
@@ -241,7 +229,7 @@ export function seedEnterpriseDatabase(actor: StaffUser): boolean {
       { id: 'mch_w2', code: 'W-02', name: 'IFB Commercial Extractor 18kg', type: 'Washer', branchId: 'branch_ddg_01', capacityKg: 18, status: 'Available', currentBatchCode: '', totalCycles: 984, nextMaintenanceDate: '2027-01-05' },
       { id: 'mch_d1', code: 'D-01', name: 'Alliance Tumble Dryer 30kg', type: 'Dryer', branchId: 'branch_ddg_01', capacityKg: 30, status: 'Available', currentBatchCode: '', totalCycles: 1412, nextMaintenanceDate: '2026-12-22' },
       { id: 'mch_dc1', code: 'DC-01', name: 'Hydrocarbon Dry-Clean Drum', type: 'Dry-Clean Drum', branchId: 'branch_ddg_01', capacityKg: 15, status: 'Running', currentBatchCode: 'BATCH-402', totalCycles: 615, nextMaintenanceDate: '2027-01-12' },
-      { id: 'mch_sp1', code: 'SP-01', name: 'Rotary Vacuum Steam Press', type: 'Steam Press', branchId: 'branch_ec2_02', capacityKg: 20, status: 'Maintenance', currentBatchCode: '', totalCycles: 2090, nextMaintenanceDate: '2026-12-15' },
+      { id: 'mch_sp1', code: 'SP-01', name: 'Rotary Vacuum Steam Press', type: 'Steam Press', branchId: 'branch_ddg_01', capacityKg: 20, status: 'Maintenance', currentBatchCode: '', totalCycles: 2090, nextMaintenanceDate: '2026-12-15' },
     ];
     for (const m of machinesData) {
       upsertRecord('machines', m.id, m);

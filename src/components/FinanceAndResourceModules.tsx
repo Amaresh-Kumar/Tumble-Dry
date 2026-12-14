@@ -11,17 +11,19 @@ import type {
   UserRole,
 } from '../shared/types.ts';
 import { ALL_ROLES } from '../lib/rbac.ts';
+import { formatDateTime } from '../shared/utils.ts';
 import { authFetch, getCurrentUser } from '../lib/apiClient.ts';
 import { createStaffMember, makeId, recordAuditLog, saveDocument, updateStaffMember } from '../lib/workspaceService.ts';
 
-// --- 1. EMPLOYEES & RBAC MODULE ---
+// --- 1. EMPLOYEES & RBAC MODULE (SUPER ADMIN EXCLUSIVE) ---
 export const EmployeesModule: React.FC<{
   users: StaffUser[];
   branches: Branch[];
   canManageStaff: boolean;
   actorRole: string;
+  currentUserId?: string;
   onRefresh: () => Promise<void>;
-}> = ({ users, branches, canManageStaff, onRefresh }) => {
+}> = ({ users, branches, canManageStaff, currentUserId, onRefresh }) => {
   const [showAddStaff, setShowAddStaff] = useState(false);
   const [newEmail, setNewEmail] = useState('');
   const [newName, setNewName] = useState('');
@@ -30,14 +32,42 @@ export const EmployeesModule: React.FC<{
   const [newBranchId, setNewBranchId] = useState(branches[0]?.id || 'branch_ddg_01');
   const [staffError, setStaffError] = useState<string | null>(null);
 
+  if (!canManageStaff) {
+    return (
+      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-8 text-center space-y-2">
+        <ShieldCheck className="w-8 h-8 text-teal-600 mx-auto" />
+        <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">Super Admin Access Only</h3>
+        <p className="text-xs text-slate-500 max-w-md mx-auto">
+          Employee directory, account provisioning, role permissions, branch assignments, and account status controls are managed exclusively by Super Admin.
+        </p>
+      </div>
+    );
+  }
+
   const handleRoleUpdate = async (u: StaffUser, role: UserRole) => {
-    await updateStaffMember(u.id, { role, active: true });
+    await updateStaffMember(u.id, { role });
+    await onRefresh();
+  };
+
+  const handleBranchUpdate = async (u: StaffUser, branchId: string) => {
+    await updateStaffMember(u.id, { branchId });
     await onRefresh();
   };
 
   const toggleAttendance = async (u: StaffUser) => {
-    const next = u.attendanceStatus === 'Clocked In' ? 'Clocked Out' : 'Clocked In';
+    const next =
+      u.attendanceStatus === 'Clocked In'
+        ? 'Clocked Out'
+        : u.attendanceStatus === 'Clocked Out'
+        ? 'On Leave'
+        : 'Clocked In';
     await updateStaffMember(u.id, { attendanceStatus: next });
+    await onRefresh();
+  };
+
+  const toggleActiveStatus = async (u: StaffUser) => {
+    if (u.id === currentUserId) return;
+    await updateStaffMember(u.id, { active: !u.active });
     await onRefresh();
   };
 
@@ -58,7 +88,7 @@ export const EmployeesModule: React.FC<{
       setNewPassword('');
       await onRefresh();
     } catch (err) {
-      setStaffError(err instanceof Error ? err.message : 'Unable to create staff account');
+      setStaffError(err instanceof Error ? err.message : 'Unable to create account');
     }
   };
 
@@ -67,75 +97,96 @@ export const EmployeesModule: React.FC<{
       <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden">
         <div className="px-5 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-3">
           <div>
-            <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">Employee Directory & Access Control</h3>
-            <p className="text-xs text-slate-500">Staff credentials, branch assignment, shift attendance, and role assignment</p>
+            <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">Employee Directory &amp; Super Admin Access Control</h3>
+            <p className="text-xs text-slate-500">Full Super Admin control over accounts, roles, branch assignments, attendance, and active status</p>
           </div>
-          {canManageStaff && (
-            <button
-              type="button"
-              onClick={() => {
-                setStaffError(null);
-                setNewBranchId(branches[0]?.id || 'branch_ddg_01');
-                setShowAddStaff(true);
-              }}
-              className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-medium bg-slate-900 dark:bg-teal-600 text-white rounded-lg"
-            >
-              <Plus className="w-3.5 h-3.5" />
-              Add Staff Account
-            </button>
-          )}
+          <button
+            type="button"
+            onClick={() => {
+              setStaffError(null);
+              setNewBranchId(branches[0]?.id || 'branch_ddg_01');
+              setShowAddStaff(true);
+            }}
+            className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-medium bg-slate-900 dark:bg-teal-600 text-white rounded-lg"
+          >
+            <Plus className="w-3.5 h-3.5" />
+            Add Account
+          </button>
         </div>
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
             <thead className="bg-slate-50 dark:bg-slate-800/60 text-xs text-slate-500">
               <tr>
-                <th className="text-left font-medium px-4 py-3">Staff Member</th>
+                <th className="text-left font-medium px-4 py-3">User / Account</th>
                 <th className="text-left font-medium px-4 py-3">Role</th>
-                <th className="text-left font-medium px-4 py-3">Branch & Shift</th>
+                <th className="text-left font-medium px-4 py-3">Branch &amp; Shift</th>
                 <th className="text-left font-medium px-4 py-3">Attendance</th>
-                <th className="text-right font-medium px-4 py-3">Status</th>
+                <th className="text-right font-medium px-4 py-3">Access Status</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-              {users.map((u) => (
-                <tr key={u.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/40">
-                  <td className="px-4 py-3">
-                    <p className="font-medium text-slate-900 dark:text-slate-100">{u.displayName}</p>
-                    <p className="text-xs font-mono text-slate-500">{u.email}</p>
-                  </td>
-                  <td className="px-4 py-3">
-                    {canManageStaff ? (
+              {users.map((u) => {
+                const isSelf = u.id === currentUserId;
+                return (
+                  <tr key={u.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/40">
+                    <td className="px-4 py-3">
+                      <p className="font-medium text-slate-900 dark:text-slate-100">
+                        {u.displayName} {isSelf ? <span className="text-xs text-teal-600 font-normal">(You)</span> : null}
+                      </p>
+                      <p className="text-xs font-mono text-slate-500">{u.email}</p>
+                      <p className="text-[11px] text-slate-400">Added {formatDateTime(u.createdAt)}</p>
+                    </td>
+                    <td className="px-4 py-3">
                       <select
                         value={u.role}
+                        disabled={isSelf}
                         onChange={(e) => void handleRoleUpdate(u, e.target.value as UserRole)}
-                        className="text-xs bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-md px-2 py-1"
+                        className="text-xs bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-md px-2 py-1 disabled:opacity-60"
                       >
                         {ALL_ROLES.map((r) => (
                           <option key={r} value={r}>{r}</option>
                         ))}
                       </select>
-                    ) : (
-                      <span className="text-xs font-medium">{u.role}</span>
-                    )}
-                  </td>
-                  <td className="px-4 py-3 text-xs text-slate-600 dark:text-slate-300">
-                    <p>{branches.find((b) => b.id === u.branchId)?.name || u.branchId}</p>
-                    <p className="text-slate-500">{u.shift || 'Day Shift'}</p>
-                  </td>
-                  <td className="px-4 py-3">
-                    <button
-                      type="button"
-                      onClick={() => void toggleAttendance(u)}
-                      className="text-xs font-medium px-2.5 py-1 border border-slate-200 dark:border-slate-700 rounded hover:bg-slate-50 dark:hover:bg-slate-800"
-                    >
-                      {u.attendanceStatus || 'Clocked In'}
-                    </button>
-                  </td>
-                  <td className="px-4 py-3 text-right text-xs font-medium">
-                    {u.active ? <span className="text-emerald-600">Active</span> : <span className="text-amber-600">Pending Approval</span>}
-                  </td>
-                </tr>
-              ))}
+                    </td>
+                    <td className="px-4 py-3 text-xs text-slate-600 dark:text-slate-300 space-y-1">
+                      <select
+                        value={u.branchId}
+                        onChange={(e) => void handleBranchUpdate(u, e.target.value)}
+                        aria-label={`Assign branch for ${u.displayName}`}
+                        className="text-xs bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-md px-2 py-1"
+                      >
+                        {branches.map((b) => (
+                          <option key={b.id} value={b.id}>{b.name}</option>
+                        ))}
+                      </select>
+                      <p className="text-slate-500">{u.shift || 'Day Shift'}</p>
+                    </td>
+                    <td className="px-4 py-3">
+                      <button
+                        type="button"
+                        onClick={() => void toggleAttendance(u)}
+                        className="text-xs font-medium px-2.5 py-1 border border-slate-200 dark:border-slate-700 rounded hover:bg-slate-50 dark:hover:bg-slate-800"
+                      >
+                        {u.attendanceStatus || 'Clocked In'}
+                      </button>
+                    </td>
+                    <td className="px-4 py-3 text-right text-xs font-medium">
+                      <button
+                        type="button"
+                        disabled={isSelf}
+                        onClick={() => void toggleActiveStatus(u)}
+                        className={`px-2.5 py-1 rounded border transition-colors disabled:opacity-60 ${
+                          u.active
+                            ? 'border-emerald-200 dark:border-emerald-800 text-emerald-700 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/40'
+                            : 'border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40'
+                        }`}
+                      >
+                        {u.active ? 'Active' : 'Disabled'}
+                      </button>
+                    </td>
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
         </div>
@@ -144,7 +195,7 @@ export const EmployeesModule: React.FC<{
       {showAddStaff && (
         <div className="fixed inset-0 z-50 bg-slate-950/50 flex items-center justify-center p-4">
           <form onSubmit={(e) => void handleCreateStaff(e)} className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl max-w-md w-full p-6 space-y-3 text-sm">
-            <h3 className="text-base font-semibold">Create Staff Account</h3>
+            <h3 className="text-base font-semibold">Create User Account</h3>
             {staffError && <p className="text-xs text-rose-600">{staffError}</p>}
             <input required value={newName} onChange={(e) => setNewName(e.target.value)} placeholder="Full Name" className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg px-3 py-2" />
             <input required value={newEmail} onChange={(e) => setNewEmail(e.target.value)} placeholder="Username or Work Email" className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg px-3 py-2 font-mono" />
@@ -157,7 +208,7 @@ export const EmployeesModule: React.FC<{
             </select>
             <div className="flex justify-end gap-2 pt-2">
               <button type="button" onClick={() => setShowAddStaff(false)} className="px-3 py-1.5 text-xs text-slate-500">Cancel</button>
-              <button type="submit" className="px-4 py-2 text-xs font-medium bg-slate-900 dark:bg-teal-600 text-white rounded-lg">Create Staff</button>
+              <button type="submit" className="px-4 py-2 text-xs font-medium bg-slate-900 dark:bg-teal-600 text-white rounded-lg">Create Account</button>
             </div>
           </form>
         </div>

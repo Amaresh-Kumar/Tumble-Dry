@@ -15,6 +15,7 @@ import {
 } from 'recharts';
 import { Download, Printer, Filter } from 'lucide-react';
 import { authFetch } from '../lib/apiClient.ts';
+import { parseTimestampMs } from '../shared/utils.ts';
 import type {
   Branch,
   Customer,
@@ -60,15 +61,20 @@ export const OverviewAndAnalytics: React.FC<Props> = ({
 
   const filteredOrders = useMemo(() => {
     const now = Date.now();
+    const todayStart = new Date();
+    todayStart.setHours(0, 0, 0, 0);
     return orders.filter((o) => {
       if (branchFilter !== 'all' && o.branchId !== branchFilter) return false;
       if (serviceFilter !== 'all' && !o.serviceSummary.toLowerCase().includes(serviceFilter.toLowerCase())) return false;
       if (dateRange !== 'all') {
-        const ts = (o.createdAt as { toMillis?: () => number })?.toMillis?.() ?? now;
-        const diffDays = (now - ts) / 86_400_000;
-        if (dateRange === 'today' && diffDays > 1) return false;
-        if (dateRange === '7d' && diffDays > 7) return false;
-        if (dateRange === '30d' && diffDays > 30) return false;
+        const ts = parseTimestampMs(o.createdAt) ?? now;
+        if (dateRange === 'today') {
+          if (ts < todayStart.getTime()) return false;
+        } else {
+          const diffDays = (now - ts) / 86_400_000;
+          if (dateRange === '7d' && diffDays > 7) return false;
+          if (dateRange === '30d' && diffDays > 30) return false;
+        }
       }
       return true;
     });
@@ -83,9 +89,14 @@ export const OverviewAndAnalytics: React.FC<Props> = ({
   }, [invoices, branchFilter]);
 
   const kpis = useMemo(() => {
-    const todayStr = new Date().toISOString().slice(0, 10);
+    const nowDate = new Date();
+    const localTodayStamp = `${nowDate.getFullYear()}${String(nowDate.getMonth() + 1).padStart(2, '0')}${String(nowDate.getDate()).padStart(2, '0')}`;
+    const todayStartMs = new Date(nowDate.getFullYear(), nowDate.getMonth(), nowDate.getDate()).getTime();
     const totalOrders = filteredOrders.length;
-    const todaysOrders = filteredOrders.filter((o) => o.orderNumber.includes(todayStr.replace(/-/g, ''))).length;
+    const todaysOrders = filteredOrders.filter((o) => {
+      const ts = parseTimestampMs(o.createdAt);
+      return (ts !== null && ts >= todayStartMs) || o.orderNumber.includes(localTodayStamp);
+    }).length;
     const completedOrders = filteredOrders.filter((o) => o.stage === 'Completed' || o.stage === 'Delivered').length;
     const delayedOrders = filteredOrders.filter((o) => o.exceptionStatus === 'Delayed').length;
     const inProgressOrders = filteredOrders.filter((o) => o.stage !== 'Completed' && o.exceptionStatus !== 'Cancelled').length;

@@ -16,7 +16,7 @@ Creates the initial `Super Admin` account in SQLite (`scrypt` password hash) and
 Authenticates `Super Admin`, `Admin`, or `Customer` credentials (or `admin` with `ADMIN_PASSCODE` when configured), allows public self-registration of `Customer` accounts, and manages revocable HMAC-SHA256 session tokens.
 
 ### `POST /api/staff` & `PATCH /api/staff/:id`
-Protected by server-side RBAC (`Super Admin` or `Admin`). Provisions `Super Admin` (Super Admin only), `Admin`, or `Customer` accounts with username/email + password and updates roles, active status, branch assignment, and attendance.
+Protected by server-side RBAC (`Super Admin` only). Provisions `Super Admin`, `Admin`, or `Customer` accounts with username/email + password and updates roles, active status, branch assignment, and attendance.
 
 ## Operational REST Endpoints
 

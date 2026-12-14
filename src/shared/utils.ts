@@ -68,7 +68,52 @@ export function computeOrderPricing(input: PricingInput): PricingBreakdown {
 }
 
 export function generateOrderNumber(date = new Date(), randomSuffix?: number): string {
-  const stamp = date.toISOString().slice(0, 10).replace(/-/g, '');
+  const yyyy = date.getFullYear();
+  const mm = String(date.getMonth() + 1).padStart(2, '0');
+  const dd = String(date.getDate()).padStart(2, '0');
   const suffix = randomSuffix ?? Math.floor(1000 + Math.random() * 9000);
-  return `TD-${stamp}-${suffix}`;
+  return `TD-${yyyy}${mm}${dd}-${suffix}`;
 }
+
+export function parseTimestampMs(value: unknown): number | null {
+  if (typeof value === 'number' && Number.isFinite(value)) return value;
+  if (typeof value === 'string' && value.trim()) {
+    const parsed = Date.parse(value);
+    if (Number.isFinite(parsed)) return parsed;
+  }
+  if (value && typeof value === 'object' && 'toMillis' in value && typeof (value as { toMillis?: unknown }).toMillis === 'function') {
+    const ms = (value as { toMillis: () => number }).toMillis();
+    return Number.isFinite(ms) ? ms : null;
+  }
+  return null;
+}
+
+export function formatDateTime(value: unknown): string {
+  const ms = parseTimestampMs(value);
+  if (ms === null) return typeof value === 'string' && value.trim() ? value : '—';
+  return new Intl.DateTimeFormat('en-IN', {
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: true,
+  }).format(new Date(ms));
+}
+
+export function formatLiveClock(date: Date): { dateLabel: string; timeLabel: string } {
+  const dateLabel = new Intl.DateTimeFormat('en-IN', {
+    weekday: 'short',
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+  }).format(date);
+  const timeLabel = new Intl.DateTimeFormat('en-IN', {
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+    hour12: true,
+  }).format(date);
+  return { dateLabel, timeLabel };
+}
+

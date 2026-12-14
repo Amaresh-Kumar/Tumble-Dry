@@ -5,6 +5,7 @@ import {
   Bell,
   Building2,
   ClipboardList,
+  Clock,
   CreditCard,
   Factory,
   Layers,
@@ -33,6 +34,7 @@ import {
 } from './lib/apiClient.ts';
 import { fetchAllWorkspaceData, seedEnterpriseWorkspace } from './lib/workspaceService.ts';
 import { ALL_ROLES, getPermissionsForRole } from './lib/rbac.ts';
+import { formatLiveClock } from './shared/utils.ts';
 import { useRealtimeSocket } from './lib/useRealtimeSocket.ts';
 import { ErrorBoundary } from './components/ErrorBoundary.tsx';
 import { OverviewAndAnalytics } from './components/OverviewAndAnalytics.tsx';
@@ -98,6 +100,7 @@ function WorkspaceApp() {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [darkMode, setDarkMode] = useState(false);
   const [gmpQuotaExceeded, setGmpQuotaExceeded] = useState(false);
+  const [liveNow, setLiveNow] = useState<Date>(() => new Date());
 
   const [loadingData, setLoadingData] = useState(false);
   const [seeding, setSeeding] = useState(false);
@@ -129,6 +132,14 @@ function WorkspaceApp() {
   const [users, setUsers] = useState<StaffUser[]>([]);
   const [auditLogs, setAuditLogs] = useState<AuditLogEntry[]>([]);
   const [businessSettings, setBusinessSettings] = useState<BusinessSettings | null>(null);
+
+  // Real-time live clock (updates every second)
+  useEffect(() => {
+    const timer = window.setInterval(() => setLiveNow(new Date()), 1000);
+    return () => window.clearInterval(timer);
+  }, []);
+
+  const { dateLabel, timeLabel } = useMemo(() => formatLiveClock(liveNow), [liveNow]);
 
   // Theme sync
   useEffect(() => {
@@ -346,7 +357,13 @@ function WorkspaceApp() {
       <div className="min-h-screen bg-slate-950 text-white flex items-center justify-center p-6">
         <div className="max-w-md w-full bg-slate-900 border border-slate-800 rounded-2xl p-8 space-y-5">
           <div className="space-y-2">
-            <p className="text-xs font-mono text-teal-400">TUMBLE DRY ENTERPRISE</p>
+            <div className="flex items-center justify-between gap-2 text-xs font-mono">
+              <span className="text-teal-400">TUMBLE DRY ENTERPRISE</span>
+              <span className="inline-flex items-center gap-1.5 text-slate-300 tabular-nums">
+                <Clock className="w-3.5 h-3.5 text-teal-400" />
+                {dateLabel} · {timeLabel}
+              </span>
+            </div>
             <h1 className="text-2xl font-semibold tracking-tight">
               {activeView === 'register-customer' ? 'Customer Account Registration' : 'Tumble Dry Platform Sign In'}
             </h1>
@@ -656,6 +673,7 @@ function WorkspaceApp() {
               </span>
             </div>
             <p className="text-[11px] text-slate-400 truncate">{effectiveRole}</p>
+            <p className="text-[11px] font-mono text-slate-400 tabular-nums">{dateLabel} · {timeLabel}</p>
           </div>
         </aside>
 
@@ -676,10 +694,24 @@ function WorkspaceApp() {
                 <p className="text-xs text-slate-500 truncate">
                   {businessSettings?.businessName || 'Tumble Dry Enterprise'} / {effectiveRole === 'Customer' ? `Customer Portal · ${activeNavMeta.label}` : mobileMode ? 'Mobile Field Companion' : activeNavMeta.label}
                 </p>
+                <p className="text-[11px] font-mono text-slate-400 tabular-nums flex items-center gap-1.5 sm:hidden">
+                  <Clock className="w-3 h-3 text-teal-600" />
+                  <span>{dateLabel} · {timeLabel}</span>
+                </p>
               </div>
             </div>
 
             <div className="flex items-center gap-2 shrink-0">
+              <div
+                aria-label="Current local date and time"
+                className="hidden sm:flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-mono bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-700 dark:text-slate-200 tabular-nums whitespace-nowrap"
+              >
+                <Clock className="w-3.5 h-3.5 text-teal-600 dark:text-teal-400" />
+                <span>{dateLabel}</span>
+                <span className="text-slate-300 dark:text-slate-600">·</span>
+                <span>{timeLabel}</span>
+              </div>
+
               {isOperatorAccount && (
                 <select
                   value={rolePreview || staffProfile?.role || 'Super Admin'}
@@ -848,6 +880,7 @@ function WorkspaceApp() {
                     branches={branches}
                     canManageStaff={permissions.canManageStaff}
                     actorRole={effectiveRole}
+                    currentUserId={staffProfile?.id}
                     onRefresh={() => loadWorkspace(effectiveRole)}
                   />
                 )}

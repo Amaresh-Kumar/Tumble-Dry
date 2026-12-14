@@ -2,7 +2,7 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { ALL_ROLES, getPermissionsForRole, ROLE_MATRIX } from '../src/lib/rbac.ts';
 import { ORDER_STAGES, SERVICE_CATEGORIES } from '../src/shared/types.ts';
-import { computeOrderPricing, generateOrderNumber, sanitizeCsvCell } from '../src/shared/utils.ts';
+import { computeOrderPricing, formatDateTime, formatLiveClock, generateOrderNumber, parseTimestampMs, sanitizeCsvCell } from '../src/shared/utils.ts';
 
 describe('Tumble Dry Enterprise — Domain & RBAC Business Logic', () => {
   it('defines all 17 lifecycle stages and 11 core service categories', () => {
@@ -23,7 +23,8 @@ describe('Tumble Dry Enterprise — Domain & RBAC Business Logic', () => {
     assert.equal(superAdmin.canManageStaff, true);
 
     const admin = getPermissionsForRole('Admin');
-    assert.equal(admin.allowedSections.length, 14);
+    assert.equal(admin.allowedSections.length, 13);
+    assert.equal(admin.allowedSections.includes('employees'), false);
     assert.equal(admin.allowedSections.includes('settings'), false);
     assert.equal(admin.canCreateOrder, true);
     assert.equal(admin.canAdvanceProduction, true);
@@ -31,7 +32,7 @@ describe('Tumble Dry Enterprise — Domain & RBAC Business Logic', () => {
     assert.equal(admin.canManageLogistics, true);
     assert.equal(admin.canManageBilling, true);
     assert.equal(admin.canManageExpenses, true);
-    assert.equal(admin.canManageStaff, true);
+    assert.equal(admin.canManageStaff, false);
     assert.equal(admin.canConfigureSystem, false);
 
     const customer = getPermissionsForRole('Customer');
@@ -46,6 +47,16 @@ describe('Tumble Dry Enterprise — Domain & RBAC Business Logic', () => {
     assert.equal(customer.canManageStaff, false);
     assert.equal(customer.canConfigureSystem, false);
     assert.equal(Object.keys(ROLE_MATRIX).length, 3);
+  });
+
+  it('formats real local date and time strings accurately', () => {
+    const sampleIso = '2026-12-14T10:30:00Z';
+    const ms = parseTimestampMs(sampleIso);
+    assert.equal(ms, Date.parse(sampleIso));
+    assert.ok(formatDateTime(sampleIso).includes('2026'));
+    const live = formatLiveClock(new Date(sampleIso));
+    assert.ok(live.dateLabel.includes('2026'));
+    assert.ok(live.timeLabel.length >= 6);
   });
 
   it('computes accurate GST split, Express surcharge, and discounts', () => {

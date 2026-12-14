@@ -21,6 +21,7 @@ async function startTestServer(): Promise<string> {
         NODE_ENV: 'production',
         PORT: '0',
         TUMBLEDRY_DB_PATH: TEST_DB_PATH,
+        TUMBLEDRY_SKIP_DEFAULT_USERS: 'true',
         ADMIN_PASSCODE: '',
         INTEGRATION_API_KEY: TEST_API_KEY,
         INTEGRATION_WEBHOOK_SECRET: TEST_WEBHOOK_SECRET,
@@ -246,30 +247,42 @@ describe('Tumble Dry Enterprise — SQLite Auth, RBAC, Orders & Integration API'
     assert.equal(adminLoginRes.status, 200);
     const { token: opsAdminToken } = (await adminLoginRes.json()) as { token: string; user: { role: string } };
 
-    // Admin can access operational workspace data, but auditLogs remain empty
+    // Admin can access operational workspace data, but employees directory & auditLogs remain empty
     const adminWsRes = await fetch(`${baseUrl}/api/workspace`, {
       headers: { Authorization: `Bearer ${opsAdminToken}` },
     });
     assert.equal(adminWsRes.status, 200);
-    const adminWs = (await adminWsRes.json()) as { orders: unknown[]; auditLogs: unknown[] };
+    const adminWs = (await adminWsRes.json()) as { orders: unknown[]; users: unknown[]; auditLogs: unknown[] };
     assert.ok(adminWs.orders.length >= 4);
+    assert.equal(adminWs.users.length, 0);
     assert.equal(adminWs.auditLogs.length, 0);
 
-    // Admin CANNOT create a Super Admin account or mutate settings
-    const deniedSuperAdminCreate = await fetch(`${baseUrl}/api/staff`, {
+    // Admin CANNOT access Employees endpoints (creating or modifying any user account) or mutate settings
+    const deniedStaffCreateByAdmin = await fetch(`${baseUrl}/api/staff`, {
       method: 'POST',
       headers: {
         Authorization: `Bearer ${opsAdminToken}`,
         'Content-Type': 'application/json',
       },
       body: JSON.stringify({
-        identifier: 'rogue_super_admin',
+        identifier: 'rogue_user',
         password: 'Password123!',
-        displayName: 'Denied Super Admin',
-        role: 'Super Admin',
+        displayName: 'Denied User',
+        role: 'Customer',
       }),
     });
-    assert.equal(deniedSuperAdminCreate.status, 403);
+    assert.equal(deniedStaffCreateByAdmin.status, 403);
+
+    const createdAdminData = (await adminCreateRes.json()) as { user: { id: string } };
+    const deniedStaffPatchByAdmin = await fetch(`${baseUrl}/api/staff/${createdAdminData.user.id}`, {
+      method: 'PATCH',
+      headers: {
+        Authorization: `Bearer ${opsAdminToken}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ attendanceStatus: 'Clocked Out' }),
+    });
+    assert.equal(deniedStaffPatchByAdmin.status, 403);
 
     const deniedSettingsUpdate = await fetch(`${baseUrl}/api/docs/settings`, {
       method: 'POST',

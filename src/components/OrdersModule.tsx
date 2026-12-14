@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { Plus, QrCode, Search, ArrowRight, X, Printer, AlertCircle } from 'lucide-react';
 import { ORDER_STAGES, type Branch, type Customer, type LaundryService, type Order, type OrderExceptionStatus, type OrderHistoryEntry, type OrderPriority } from '../shared/types.ts';
+import { formatDateTime } from '../shared/utils.ts';
 import { createOrderWithInvoice, fetchOrderHistory, updateOrderStage } from '../lib/workspaceService.ts';
 import { QrCodeSvg } from './QrCodeSvg.tsx';
 
@@ -139,10 +140,7 @@ export const OrdersModule: React.FC<Props> = ({
       const weight = Math.max(0.5, Number(newWeightKg) || 1);
       const qty = Math.max(1, Number(newGarmentCount) || 1);
       const paid = isCustomerView ? 0 : Math.min(pricingPreview.total, Math.max(0, Number(newAdvancePaid) || 0));
-      const expectedDate = new Date(Date.now() + (selectedServiceObj.turnaroundHours || 48) * 3600_000)
-        .toISOString()
-        .slice(0, 16)
-        .replace('T', ' ');
+      const expectedDate = formatDateTime(Date.now() + (selectedServiceObj.turnaroundHours || 48) * 3600_000);
 
       const { orderId } = await createOrderWithInvoice({
         order: {
@@ -337,6 +335,9 @@ export const OrdersModule: React.FC<Props> = ({
                     <p className="text-xs text-slate-500">
                       {order.sourceChannel} · {order.priority}
                     </p>
+                    {order.createdAt ? (
+                      <p className="text-[11px] text-slate-400">{formatDateTime(order.createdAt)}</p>
+                    ) : null}
                   </td>
                   <td className="px-4 py-3">
                     <p className="font-medium text-slate-900 dark:text-slate-100">{order.customerName}</p>

@@ -35,7 +35,7 @@ export const ROLE_MATRIX: Record<UserRole, RolePermissions> = {
   Admin: {
     allowedSections: [
       'overview', 'orders', 'customers', 'services', 'production', 'logistics',
-      'employees', 'inventory', 'billing', 'expenses', 'analytics',
+      'inventory', 'billing', 'expenses', 'analytics',
       'notifications', 'branches', 'integrations',
     ],
     canCreateOrder: true,
@@ -44,7 +44,7 @@ export const ROLE_MATRIX: Record<UserRole, RolePermissions> = {
     canManageLogistics: true,
     canManageBilling: true,
     canManageExpenses: true,
-    canManageStaff: true,
+    canManageStaff: false,
     canConfigureSystem: false,
     defaultSection: 'overview',
   },
